@@ -359,8 +359,12 @@ if ! $SOURCE_COMMON_SUPPORT_DYN_RESOLUTION_CONTROL; then
         ADD_TO_WORK_DIR "b0qxxx" "system" "system/media/water_protection_usb.spi" 0 0 644 "u:object_r:system_file:s0"
 
         if [ "$TARGET_PLATFORM_SDK_VERSION" -ge "36" ]; then
-            APPLY_PATCH "system" "system/framework/framework.jar" \
-                "$MODPATH/resolution/framework.jar/0001-Enable-FW_SUPPORT_MULTI_RESOLUTION.patch"
+            F="$APKTOOL_DIR/system/framework/framework.jar/smali_classes6/com/samsung/android/rune/CoreRune.smali"
+            if grep -Eq "sput-boolean v4,.*FW_SUPPORT_MULTI_RESOLUTION" "$F"; then
+                LOG "- FW_SUPPORT_MULTI_RESOLUTION already enabled, skipping patch"
+            else
+                APPLY_PATCH "system" "system/framework/framework.jar" "$MODPATH/product_feature/resolution/framework.jar/0001-Enable-FW_SUPPORT_MULTI_RESOLUTION.patch"
+            fi
         else
             APPLY_PATCH "system" "system/framework/framework.jar" \
                 "$MODPATH/resolution/framework.jar/0001-Enable-FW_DYNAMIC_RESOLUTION_CONTROL.patch"
@@ -1132,39 +1136,82 @@ fi
 
 # SEC_PRODUCT_FEATURE_RIL_FEATURES
 if [[ "$SOURCE_RIL_FEATURES" != "$TARGET_RIL_FEATURES" ]]; then
-    if [[ "$SOURCE_RIL_FEATURES" != "none" ]]; then
-        if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
-            SMALI_PATCH "system" "system/framework/framework.jar" \
-                "smali_classes6/com/android/internal/telephony/TelephonyFeatures.smali" "replaceall" \
-                "$SOURCE_RIL_FEATURES" \
-                "${TARGET_RIL_FEATURES//none/}"
-            SMALI_PATCH "system" "system/framework/telephony-common.jar" \
-                "smali/com/android/internal/telephony/TelephonyLogger.smali" "replaceall" \
-                "$SOURCE_RIL_FEATURES" \
-                "${TARGET_RIL_FEATURES//none/}"
-        else
-            SMALI_PATCH "system" "system/framework/framework.jar" \
-                "smali_classes4/com/android/internal/telephony/TelephonyFeatures.smali" "replaceall" \
-                "$SOURCE_RIL_FEATURES" \
-                "${TARGET_RIL_FEATURES//none/}"
-            SMALI_PATCH "system" "system/framework/telephony-common.jar" \
-                "smali/com/android/internal/telephony/TelephonyLogger.smali" "replace" \
-                "dump(Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)V" \
-                "$SOURCE_RIL_FEATURES" \
-                "${TARGET_RIL_FEATURES//none/}"
-            SMALI_PATCH "system" "system/priv-app/TeleService/TeleService.apk" \
-                "smali/com/samsung/telephony/model/feature/tag/SamsungProductFeatureTag.smali" "replaceall" \
-                "$SOURCE_RIL_FEATURES" \
-                "${TARGET_RIL_FEATURES//none/}"
-        fi
-        SMALI_PATCH "system" "system/priv-app/TeleService/TeleService.apk" \
-            "smali/com/samsung/telephony/model/feature/SamsungFeatureSatellite.smali" "replaceall" \
-            "$SOURCE_RIL_FEATURES" \
-            "${TARGET_RIL_FEATURES//none/}"
-    else
-        # TODO handle this condition
-        LOG_MISSING_PATCHES "SOURCE_RIL_FEATURES" "TARGET_RIL_FEATURES"
+    RIL_SOURCE_FEATURES="$SOURCE_RIL_FEATURES"
+    RIL_TARGET_FEATURES="${TARGET_RIL_FEATURES//none/}"
+    RIL_FRAMEWORK_DIR="$APKTOOL_DIR/system/framework/framework.jar"
+
+    # Detect the actual RIL_FEATURES value from the donor framework.
+    mapfile -t RIL_TELEPHONY_FEATURES_FILES < <(
+        find "$RIL_FRAMEWORK_DIR" \
+            -type f \
+            -path '*/com/android/internal/telephony/TelephonyFeatures.smali' \
+            -print 2>/dev/null
+    )
+
+    if [ "${#RIL_TELEPHONY_FEATURES_FILES[@]}" -ne 1 ]; then
+        ABORT "Expected exactly one source TelephonyFeatures.smali, found ${#RIL_TELEPHONY_FEATURES_FILES[@]}"
     fi
+
+    RIL_TELEPHONY_FEATURES_SMALI="${RIL_TELEPHONY_FEATURES_FILES[0]}"
+    RIL_TELEPHONY_FEATURES_REL="${RIL_TELEPHONY_FEATURES_SMALI#"$RIL_FRAMEWORK_DIR"/}"
+
+    mapfile -t RIL_SOURCE_FEATURE_VALUES < <(
+        sed -nE \
+            's/^[[:space:]]*\.field[[:space:]].*[[:space:]]RIL_FEATURES:Ljava\/lang\/String;[[:space:]]*=[[:space:]]*"([^"]*)".*/\1/p' \
+            "$RIL_TELEPHONY_FEATURES_SMALI"
+    )
+
+    if [ "${#RIL_SOURCE_FEATURE_VALUES[@]}" -ne 1 ] || \
+            [[ -z "${RIL_SOURCE_FEATURE_VALUES[0]}" ]]; then
+        ABORT "Could not uniquely extract a non-empty RIL_FEATURES field from source TelephonyFeatures.smali"
+    fi
+
+    RIL_DETECTED_FEATURES="${RIL_SOURCE_FEATURE_VALUES[0]}"
+
+    if [[ "$RIL_SOURCE_FEATURES" == "none" ]]; then
+        RIL_SOURCE_FEATURES="$RIL_DETECTED_FEATURES"
+        LOG "- Detected source RIL_FEATURES from donor framework: $RIL_SOURCE_FEATURES"
+    elif [[ "$RIL_SOURCE_FEATURES" != "$RIL_DETECTED_FEATURES" ]]; then
+        ABORT "SOURCE_RIL_FEATURES mismatch: qssi.sh=[$RIL_SOURCE_FEATURES], donor framework=[$RIL_DETECTED_FEATURES]"
+    fi
+
+    if [[ -z "$RIL_TARGET_FEATURES" ]]; then
+        ABORT "Target RIL_FEATURES is empty; refusing to erase source RIL capabilities"
+    fi
+
+    if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge "37" ]; then
+        SMALI_PATCH "system" "system/framework/framework.jar" \
+            "$RIL_TELEPHONY_FEATURES_REL" "replaceall" \
+            "$RIL_SOURCE_FEATURES" \
+            "$RIL_TARGET_FEATURES"
+        SMALI_PATCH "system" "system/framework/telephony-common.jar" \
+            "smali/com/android/internal/telephony/TelephonyLogger.smali" "replaceall" \
+            "$RIL_SOURCE_FEATURES" \
+            "$RIL_TARGET_FEATURES"
+    else
+        SMALI_PATCH "system" "system/framework/framework.jar" \
+            "$RIL_TELEPHONY_FEATURES_REL" "replaceall" \
+            "$RIL_SOURCE_FEATURES" \
+            "$RIL_TARGET_FEATURES"
+        SMALI_PATCH "system" "system/framework/telephony-common.jar" \
+            "smali/com/android/internal/telephony/TelephonyLogger.smali" "replace" \
+            "dump(Ljava/io/FileDescriptor;Ljava/io/PrintWriter;[Ljava/lang/String;)V" \
+            "$RIL_SOURCE_FEATURES" \
+            "$RIL_TARGET_FEATURES"
+        SMALI_PATCH "system" "system/priv-app/TeleService/TeleService.apk" \
+            "smali/com/samsung/telephony/model/feature/tag/SamsungProductFeatureTag.smali" "replaceall" \
+            "$RIL_SOURCE_FEATURES" \
+            "$RIL_TARGET_FEATURES"
+    fi
+
+    SMALI_PATCH "system" "system/priv-app/TeleService/TeleService.apk" \
+        "smali/com/samsung/telephony/model/feature/SamsungFeatureSatellite.smali" "replaceall" \
+        "$RIL_SOURCE_FEATURES" \
+        "$RIL_TARGET_FEATURES"
+
+    unset RIL_SOURCE_FEATURES RIL_TARGET_FEATURES RIL_FRAMEWORK_DIR
+    unset RIL_TELEPHONY_FEATURES_SMALI RIL_TELEPHONY_FEATURES_REL RIL_DETECTED_FEATURES
+    unset RIL_TELEPHONY_FEATURES_FILES RIL_SOURCE_FEATURE_VALUES
 fi
 
 # SEC_PRODUCT_FEATURE_RIL_SIM_CONFIG_MULTISIM_TRAYCOUNT
@@ -1571,14 +1618,35 @@ fi
 if ! $SOURCE_WLAN_SUPPORT_MOBILEAP_6G && $TARGET_WLAN_SUPPORT_MOBILEAP_6G; then
     ADD_TO_WORK_DIR "b0qxxx" "product" "overlay/SoftapOverlay6GHz/SoftapOverlay6GHz.apk" 0 0 644 "u:object_r:system_file:s0"
 
-    SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
-        "smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" "replaceall" \
-        "SPF_6G=false" \
-        "SPF_6G=true"
-    SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
-        "smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali" "return" \
-        "isSupportMobileAp6G()Z" \
-        "true"
+    SOFTAP_6G_SMALI="$APKTOOL_DIR/system/framework/semwifi-service.jar/smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali"
+
+    if grep -Fq 'SPF_6G=false' "$SOFTAP_6G_SMALI"; then
+        SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
+            "smali/com/samsung/android/server/wifi/ap/SemSoftApConfiguration.smali" "replaceall" \
+            "SPF_6G=false" \
+            "SPF_6G=true"
+    elif grep -Fq 'SPF_6G=true' "$SOFTAP_6G_SMALI"; then
+        LOG "- SPF_6G is already enabled in donor SemSoftApConfiguration.smali; skipping replacement"
+    else
+        ABORT "Could not find SPF_6G=true or SPF_6G=false in SemSoftApConfiguration.smali"
+    fi
+
+    unset SOFTAP_6G_SMALI
+
+    SOFTAP_FACADE_SMALI="$APKTOOL_DIR/system/framework/semwifi-service.jar/smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali"
+
+    if grep -A5 -F '.method public isSupportMobileAp6G()Z' "$SOFTAP_FACADE_SMALI" |
+            grep -qE 'const/4 p0, 0x1'; then
+        LOG "- isSupportMobileAp6G() already returns true; skipping replacement"
+    else
+        SMALI_PATCH "system" "system/framework/semwifi-service.jar" \
+            "smali/com/samsung/android/server/wifi/SemFrameworkFacade.smali" "return" \
+            "isSupportMobileAp6G()Z" \
+            "true"
+    fi
+
+    unset SOFTAP_FACADE_SMALI
+
 elif $SOURCE_WLAN_SUPPORT_MOBILEAP_6G && ! $TARGET_WLAN_SUPPORT_MOBILEAP_6G; then
     if [ "$SOURCE_PLATFORM_SDK_VERSION" -lt "37" ]; then
         DELETE_FROM_WORK_DIR "product" "overlay/SoftapOverlay6GHz"

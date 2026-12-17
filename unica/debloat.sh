@@ -87,9 +87,8 @@ system/etc/permissions/privapp-permissions-com.samsung.android.game.gamehome.xml
 system/priv-app/GameHome
 "
 
-ADD_TO_WORK_DIR "$SOURCE_FIRMWARE" "system" \
-    "system/etc/permissions/signature-permissions-com.samsung.android.game.gamehome.xml" \
-    0 0 644 "u:object_r:system_file:s0"
+# The donor firmware does not contain the Gaming Hub signature-permissions XML.
+# GameHome and its privapp-permissions XML are already handled by the debloat list above.
 
 # Gemini shortcut
 PRODUCT_DEBLOAT+="

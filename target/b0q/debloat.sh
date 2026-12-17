@@ -13,3 +13,29 @@ system/app/WifiRROverlayAppLls
 PRODUCT_DEBLOAT+="
 overlay/SoftapOverlayQC
 "
+
+# Bixby, User Guide, SmartThings, Smart View and Smart Switch
+# Resolve app directory names dynamically; Samsung changes them between firmware builds.
+SYSTEM_DEBLOAT+="$(find "$WORK_DIR/system/system/app" "$WORK_DIR/system/system/priv-app" \
+    -mindepth 1 -maxdepth 1 -type d \
+    \( -iname 'Bixby*' \
+       -o -iname 'VoiceWakeUp*' \
+       -o -iname 'UserManual*' \
+       -o -iname 'WebManual*' \
+       -o -iname 'STPlatform*' \
+       -o -iname 'SmartMirroring*' \
+       -o -iname 'SmartSwitch*' \
+       -o -iname 'EasyMover*' \) \
+    2>/dev/null | sed "s|$WORK_DIR/system/||g")"
+
+PRODUCT_DEBLOAT+="$(find "$WORK_DIR/product/app" "$WORK_DIR/product/priv-app" \
+    -mindepth 1 -maxdepth 1 -type d \
+    \( -iname 'Bixby*' \
+       -o -iname 'VoiceWakeUp*' \
+       -o -iname 'UserManual*' \
+       -o -iname 'WebManual*' \
+       -o -iname 'STPlatform*' \
+       -o -iname 'SmartMirroring*' \
+       -o -iname 'SmartSwitch*' \
+       -o -iname 'EasyMover*' \) \
+    2>/dev/null | sed "s|$WORK_DIR/product/||g")"

@@ -125,16 +125,99 @@ READ_AND_APPLY_PROPS()
 }
 #]
 
-if [ "$#" != "1" ]; then
-    echo "Usage: apply_modules <folder>" >&2
-    exit 1
-elif [ ! -d "$1" ]; then
-    LOGE "Folder not found: ${1//$SRC_DIR\//}"
+if [ "$#" -lt 1 ]; then
+    echo "Usage: apply_modules <folder> [--start-from <module>] [--checkpoint-file <file>]" >&2
     exit 1
 fi
 
-while IFS= read -r f; do
-    APPLY_MODULE "$f"
-done < <(find "$1" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)
+MODULES_DIR="$1"
+shift
+
+START_FROM=""
+CHECKPOINT_FILE=""
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --start-from)
+            [ -n "${2:-}" ] || {
+                LOGE "Missing value for --start-from"
+                exit 1
+            }
+            START_FROM="$2"
+            shift
+            ;;
+        --checkpoint-file)
+            [ -n "${2:-}" ] || {
+                LOGE "Missing value for --checkpoint-file"
+                exit 1
+            }
+            CHECKPOINT_FILE="$2"
+            shift
+            ;;
+        *)
+            LOGE "Unknown argument: $1"
+            exit 1
+            ;;
+    esac
+    shift
+done
+
+if [ ! -d "$MODULES_DIR" ]; then
+    LOGE "Folder not found: ${MODULES_DIR//$SRC_DIR\//}"
+    exit 1
+fi
+
+if [ -n "$CHECKPOINT_FILE" ] && [ -z "$START_FROM" ]; then
+    LOGE "--checkpoint-file requires --start-from"
+    exit 1
+fi
+
+mapfile -t MODULES < <(
+    find "$MODULES_DIR" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort
+)
+
+START_INDEX=0
+
+if [ -n "$CHECKPOINT_FILE" ] && [ -s "$CHECKPOINT_FILE" ]; then
+    LAST_COMPLETED="$(cat "$CHECKPOINT_FILE")"
+    FOUND_CHECKPOINT=false
+
+    for i in "${!MODULES[@]}"; do
+        if [ "$(basename "${MODULES[$i]}")" = "$LAST_COMPLETED" ]; then
+            START_INDEX=$((i + 1))
+            FOUND_CHECKPOINT=true
+            break
+        fi
+    done
+
+    if ! $FOUND_CHECKPOINT; then
+        LOGE "Checkpoint module not found: $LAST_COMPLETED"
+        exit 1
+    fi
+elif [ -n "$START_FROM" ]; then
+    FOUND_START=false
+
+    for i in "${!MODULES[@]}"; do
+        if [ "$(basename "${MODULES[$i]}")" = "$START_FROM" ]; then
+            START_INDEX="$i"
+            FOUND_START=true
+            break
+        fi
+    done
+
+    if ! $FOUND_START; then
+        LOGE "Start module not found: $START_FROM"
+        exit 1
+    fi
+fi
+
+for MODULE_PATH in "${MODULES[@]:START_INDEX}"; do
+    APPLY_MODULE "$MODULE_PATH" || exit 1
+
+    if [ -n "$CHECKPOINT_FILE" ]; then
+        printf '%s\n' "${MODULE_PATH##*/}" > "$CHECKPOINT_FILE.tmp"
+        mv -f "$CHECKPOINT_FILE.tmp" "$CHECKPOINT_FILE"
+    fi
+done
 
 exit 0

@@ -53,23 +53,180 @@ IS_PORTABLE_TFLITE()
 {
     [ -s "$1" ] && [[ "$(dd if="$1" bs=1 skip=4 count=4 2> /dev/null)" == "TFL3" ]]
 }
+
+# _CAM_ASSERT_NEEDED <elf> <soname> <expected> <label>
+_CAM_ASSERT_NEEDED()
+{
+    local ELF="$1" SONAME="$2" EXPECTED="$3" LABEL="$4" OUTPUT COUNT
+    [ -f "$ELF" ] || ABORT "Missing ELF for $LABEL: $ELF"
+    OUTPUT="$(readelf -d "$ELF" 2>/dev/null)" || ABORT "readelf failed while inspecting DT_NEEDED for $LABEL: $ELF"
+    COUNT="$(printf '%s\n' "$OUTPUT" | awk -v s="$SONAME" 'index($0, "Shared library: [" s "]") { n++ } END { print n+0 }')"
+    [[ "$COUNT" =~ ^[0-9]+$ ]] || ABORT "$LABEL: invalid DT_NEEDED count: $COUNT"
+    [ "$COUNT" -eq "$EXPECTED" ] || ABORT "$LABEL: expected $EXPECTED DT_NEEDED entries for $SONAME, found $COUNT"
+}
+
+# _CAM_ELF_SYMS <defined|undefined> <elf>
+# Sorted, unique dynamic symbols of an ELF (symbol version suffix stripped).
+_CAM_ELF_SYMS()
+{
+    local MODE="$1" ELF="$2"
+    readelf --dyn-syms -W "$ELF" 2> /dev/null | awk -v mode="$MODE" '
+        $1 ~ /^[0-9]+:$/ && $8 != "" {
+            name = $8
+            sub(/@.*/, "", name)
+            if (mode == "defined" && $7 != "UND") print name
+            else if (mode == "undefined" && $7 == "UND" && $5 != "WEAK") print name
+        }' | LC_ALL=C sort -u
+}
+
+# _CAM_ASSERT_LIB_COMPAT <source elf> <target elf> <label>
+# The new library may replace the old one only if consumers can still link against it:
+# same SONAME, same ELF class/machine and no dependency that does not exist on the target.
+_CAM_ASSERT_LIB_COMPAT()
+{
+    local SOURCE_ELF="$1" TARGET_ELF="$2" LABEL="$3"
+    local SOURCE_DYNAMIC TARGET_DYNAMIC SOURCE_NEEDED TARGET_NEEDED SOURCE_SONAME TARGET_SONAME
+    local SOURCE_HEADER TARGET_HEADER NEEDED DIR FOUND
+
+    [ -s "$SOURCE_ELF" ] || {
+        ABORT "Missing source ELF for $LABEL: $SOURCE_ELF"
+        return 1
+    }
+
+    [ -s "$TARGET_ELF" ] || {
+        ABORT "Missing target ELF for $LABEL: $TARGET_ELF"
+        return 1
+    }
+
+    SOURCE_HEADER="$(LC_ALL=C readelf -h "$SOURCE_ELF" 2>/dev/null | awk -F: '
+        /Class:|Machine:/ {
+            gsub(/^[ \t]+/, "", $2)
+            printf "%s;", $2
+        }
+    ')"
+
+    TARGET_HEADER="$(LC_ALL=C readelf -h "$TARGET_ELF" 2>/dev/null | awk -F: '
+        /Class:|Machine:/ {
+            gsub(/^[ \t]+/, "", $2)
+            printf "%s;", $2
+        }
+    ')"
+
+    if [ -z "$SOURCE_HEADER" ] || [ "$SOURCE_HEADER" != "$TARGET_HEADER" ]; then
+        ABORT "$LABEL: ELF class/machine mismatch (source='${SOURCE_HEADER:-<unreadable>}' target='${TARGET_HEADER:-<unreadable>}')"
+        return 1
+    fi
+
+
+    SOURCE_DYNAMIC="$(readelf -d "$SOURCE_ELF" 2> /dev/null)" || {
+        ABORT "Unable to read source ELF dynamic section for $LABEL"
+        return 1
+    }
+    TARGET_DYNAMIC="$(readelf -d "$TARGET_ELF" 2> /dev/null)" || {
+        ABORT "Unable to read target ELF dynamic section for $LABEL"
+        return 1
+    }
+    SOURCE_NEEDED="$(printf '%s\n' "$SOURCE_DYNAMIC" | awk -F'[][]' '/\(NEEDED\)/ {print $2}' | LC_ALL=C sort -u)"
+    TARGET_NEEDED="$(printf '%s\n' "$TARGET_DYNAMIC" | awk -F'[][]' '/\(NEEDED\)/ {print $2}' | LC_ALL=C sort -u)"
+    SOURCE_SONAME="$(printf '%s\n' "$SOURCE_DYNAMIC" | awk -F'[][]' '/\(SONAME\)/ {print $2; exit}')"
+    TARGET_SONAME="$(printf '%s\n' "$TARGET_DYNAMIC" | awk -F'[][]' '/\(SONAME\)/ {print $2; exit}')"
+
+    if [ -z "$SOURCE_SONAME" ] || [ "$SOURCE_SONAME" != "$TARGET_SONAME" ]; then
+        ABORT "$LABEL: SONAME mismatch (source='${SOURCE_SONAME:-<none>}' target='${TARGET_SONAME:-<none>}')"
+        return 1
+    fi
+
+    while IFS= read -r NEEDED; do
+        [ "$NEEDED" ] || continue
+        # Already linked by the library being replaced: known to resolve on this target.
+        if printf '%s\n' "$TARGET_NEEDED" | grep -qxF -- "$NEEDED"; then
+            continue
+        fi
+        case "$NEEDED" in
+            libc.so | libm.so | libdl.so | liblog.so | libz.so | libc++.so | libstdc++.so)
+                continue
+                ;;
+        esac
+        FOUND=false
+        for DIR in vendor/lib64 vendor/lib system/system/lib64 system/system/lib system_ext/lib64 product/lib64; do
+            if [ -f "$WORK_DIR/$DIR/$NEEDED" ]; then
+                FOUND=true
+                break
+            fi
+        done
+        if ! $FOUND; then
+            ABORT "$LABEL: the new library needs $NEEDED, which does not exist on the target"
+            return 1
+        fi
+    done <<< "$SOURCE_NEEDED"
+}
+
+# _CAM_SYNC_NODE_FEATURE <family>
+# SamsungCamera only accepts node features whose revision it knows ("invalid node feature
+# name [...]", then e.g. ImageCodecDummyNode). When the target floating_feature lists a
+# different revision of a family than the source does, point it at the source's revision.
+_CAM_SYNC_NODE_FEATURE()
+{
+    local FAMILY="$1"
+    local FEATURE_FILE="$WORK_DIR/system/system/etc/floating_feature.xml"
+    local FAMILY_RE="${FAMILY//./\\.}"
+    local TOKEN_RE="${FAMILY_RE}\\.v[0-9]+(_[0-9]+)*"
+    local SOURCE_TOKENS TARGET_TOKENS OLD NEW LINE
+
+    SOURCE_TOKENS="$(grep -o -E "$TOKEN_RE" <<< "$SOURCE_CAMERA_CONFIG_VENDOR_LIB_INFO" | LC_ALL=C sort -u || true)"
+    TARGET_TOKENS="$(grep -o -E "$TOKEN_RE" <<< "$TARGET_CAMERA_CONFIG_VENDOR_LIB_INFO" | LC_ALL=C sort -u || true)"
+
+    # Family unused on one side, or already identical: nothing to do.
+    [ "$SOURCE_TOKENS" ] && [ "$TARGET_TOKENS" ] || return 0
+    [ "$SOURCE_TOKENS" != "$TARGET_TOKENS" ] || return 0
+
+    if [ "$(wc -l <<< "$SOURCE_TOKENS")" -ne 1 ] || [ "$(wc -l <<< "$TARGET_TOKENS")" -ne 1 ]; then
+        LOGW "Camera node feature $FAMILY lists several revisions, leaving it unchanged"
+        return 0
+    fi
+    OLD="$TARGET_TOKENS"
+    NEW="$SOURCE_TOKENS"
+
+    if [ ! -f "$FEATURE_FILE" ]; then
+        _LOG "File not found: ${FEATURE_FILE//$WORK_DIR/}"
+        return 0
+    fi
+
+    LOG "- Updating camera node feature $OLD -> $NEW"
+    sed -i -E "/SEC_FLOATING_FEATURE_CAMERA_CONFIG_VENDOR_LIB_INFO/ s/(^|[^A-Za-z0-9_.])${OLD//./\\.}([^A-Za-z0-9_.]|\$)/\\1${NEW}\\2/g" "$FEATURE_FILE" || {
+        ABORT "Failed to update camera node feature $OLD"
+        return 1
+    }
+    LINE="$(grep "SEC_FLOATING_FEATURE_CAMERA_CONFIG_VENDOR_LIB_INFO" "$FEATURE_FILE" || true)"
+    if ! grep -q -E "(^|[^A-Za-z0-9_.])${NEW//./\\.}([^A-Za-z0-9_.]|\$)" <<< "$LINE" || \
+            grep -q -E "(^|[^A-Za-z0-9_.])${OLD//./\\.}([^A-Za-z0-9_.]|\$)" <<< "$LINE"; then
+        ABORT "Camera node feature $OLD was not replaced in ${FEATURE_FILE//$WORK_DIR/}"
+        return 1
+    fi
+    TARGET_CAMERA_CONFIG_VENDOR_LIB_INFO="${TARGET_CAMERA_CONFIG_VENDOR_LIB_INFO//$OLD/$NEW}"
+}
 # ]
 
 SOURCE_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$SOURCE_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$SOURCE_FIRMWARE")"
 TARGET_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$TARGET_FIRMWARE")"
 
-if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ] && \
-        [ ! -d "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/cameradata/portrait_data" ]; then
+if [ -d "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/cameradata/portrait_data" ]; then
+    DELETE_FROM_WORK_DIR "system" "system/cameradata/portrait_data"
+    ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/cameradata/portrait_data" 0 0 755 "u:object_r:system_file:s0"
+elif [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ]; then
     ABORT "Target camera portrait model directory is missing"
+else
+    LOGW "Target firmware has no camera portrait model directory, keeping the source one"
 fi
-DELETE_FROM_WORK_DIR "system" "system/cameradata/portrait_data"
-ADD_TO_WORK_DIR "$TARGET_FIRMWARE" "system" "system/cameradata/portrait_data" 0 0 755 "u:object_r:system_file:s0"
-if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ]; then
+# Validate the manifest only when the target firmware actually ships one.
+if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ] && \
+        [ -f "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/cameradata/portrait_data/single_bokeh_feature.json" ]; then
     VALIDATE_CAMERA_MODEL_MANIFEST \
         "$WORK_DIR/system/system/cameradata/portrait_data/single_bokeh_feature.json"
 fi
 if [ -f "$SRC_DIR/target/$TARGET_CODENAME/camera/singletake/service-feature.xml" ]; then
     LOG "- Adding /system/system/cameradata/singletake/service-feature.xml"
+    EVAL "mkdir -p \"$WORK_DIR/system/system/cameradata/singletake\""
     EVAL "cp -a \"$SRC_DIR/target/$TARGET_CODENAME/camera/singletake/service-feature.xml\" \"$WORK_DIR/system/system/cameradata/singletake/service-feature.xml\""
 else
     ADD_TO_WORK_DIR "$TARGET_FIRMWARE" \
@@ -202,7 +359,8 @@ if [ "$SOURCE_PLATFORM_SDK_VERSION" -ge 37 ]; then
             ! grep -q "SUPPORT_SMART_CROP.*false" "$WORK_DIR/system/system/cameradata/singletake/service-feature.xml" 2>/dev/null; then
         # One UI 9's libfixsal still names this exact portable fallback. Keep the
         # target copy instead of requesting the removed Android 17 source path.
-        if ! IS_PORTABLE_TFLITE "$WORK_DIR/vendor/etc/singletake/SmartCrop/SmartCrop.tflite"; then
+        if [ -f "$WORK_DIR/system/system/cameradata/singletake/service-feature.xml" ] && \
+                ! IS_PORTABLE_TFLITE "$WORK_DIR/vendor/etc/singletake/SmartCrop/SmartCrop.tflite"; then
             LOGW "Target SmartCrop model is unavailable; disabling Single Take Smart Crop"
             EVAL "sed -i '/name=\"SUPPORT_SMART_CROP\"/s/value=\"true\"/value=\"false\"/' \"$WORK_DIR/system/system/cameradata/singletake/service-feature.xml\""
         fi
@@ -521,7 +679,8 @@ done
 unset f
 
 # Fix object capture
-if [[ "$TARGET_OS_SINGLE_SYSTEM_IMAGE" == "essi" ]]; then
+if [[ "$TARGET_OS_SINGLE_SYSTEM_IMAGE" == "essi" ]] && \
+        [ -f "$WORK_DIR/system/system/lib64/libobjectcapture_jni.arcsoft.so" ]; then
     if {
         [[ "$(GET_PROP "system" "ro.product.device")" =~ r0|g0|b0 ]] && \
             ! [[ "$(GET_PROP "vendor" "ro.product.vendor.device")" =~ r0|g0|b0 ]]
@@ -547,18 +706,23 @@ if [ -f "$WORK_DIR/vendor/lib64/libDualCamBokehCapture.camera.samsung.so" ]; the
     if grep -q "ro.build.flavor" "$WORK_DIR/vendor/lib64/libDualCamBokehCapture.camera.samsung.so" 2> /dev/null; then
         SET_PROP "system" "ro.build.flavor" "$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.build.flavor")"
     elif grep -q "ro.product.name" "$WORK_DIR/vendor/lib64/libDualCamBokehCapture.camera.samsung.so" 2> /dev/null; then
-        HEX_PATCH "$WORK_DIR/vendor/lib/libDualCamBokehCapture.camera.samsung.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
-        HEX_PATCH "$WORK_DIR/vendor/lib/liblivefocus_capture_engine.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
-        HEX_PATCH "$WORK_DIR/vendor/lib/liblivefocus_preview_engine.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
-        HEX_PATCH "$WORK_DIR/vendor/lib64/libDualCamBokehCapture.camera.samsung.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
-        HEX_PATCH "$WORK_DIR/vendor/lib64/liblivefocus_capture_engine.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
-        HEX_PATCH "$WORK_DIR/vendor/lib64/liblivefocus_preview_engine.so" \
-            "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
+        for f in \
+            "vendor/lib/libDualCamBokehCapture.camera.samsung.so" \
+            "vendor/lib/liblivefocus_capture_engine.so" \
+            "vendor/lib/liblivefocus_preview_engine.so" \
+            "vendor/lib64/libDualCamBokehCapture.camera.samsung.so" \
+            "vendor/lib64/liblivefocus_capture_engine.so" \
+            "vendor/lib64/liblivefocus_preview_engine.so"; do
+            # 64-bit-only vendors do not ship the lib/ copies; HEX_PATCH stays strict
+            # for every file that does exist.
+            if [ -f "$WORK_DIR/$f" ]; then
+                HEX_PATCH "$WORK_DIR/$f" \
+                    "726f2e70726f647563742e6e616d6500" "726f2e756e6963612e63616d65726100"
+            else
+                LOGW "Portrait mode: /$f not found, skipping"
+            fi
+        done
+        unset f
         LOG "- Patching /system/system/etc/selinux/plat_property_contexts"
         EVAL "echo \"ro.unica.camera u:object_r:build_prop:s0 exact string\"  >> \"$WORK_DIR/system/system/etc/selinux/plat_property_contexts\""
         SET_PROP "system" "ro.unica.camera" "$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.product.system.name")"
@@ -579,6 +743,101 @@ if [ ! "$(find "$WORK_DIR/product/overlay" -maxdepth 1 -type f -name "SystemUI*"
     fi
 fi
 
+
+# ============================================================
+# IMAGECODEC PORT - source vendor -> target vendor
+#
+# libimagecodec_native.quram.so is a drop-in codec library (same SONAME, plain
+# libc/liblog/libz dependencies). The One UI 9 camera stack calls it through new entry
+# points (initJpegCaptureOTF3, qrcms_*) that older vendors do not export, and the old
+# QrCompressToByte entry point is gone from the new library. So the library is swapped
+# only when the source exports something the target lacks AND nothing in the work tree
+# still imports a symbol the swap would remove.
+#
+# Only the file contents change: owner, mode and SELinux label of the target file stay
+# exactly as the target firmware shipped them (no guessed labels).
+# ============================================================
+_IMAGECODEC_PORT_SOURCE_TO_VENDOR()
+{
+    local NAME="libimagecodec_native.quram.so"
+    local SOURCE_VENDOR="$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor"
+    local ARCH SRC DST SRC_SYMS DST_SYMS ADDED REMOVED CONSUMER HITS CONFLICTS DIR MODE
+    local -a SCAN_DIRS=()
+
+    for ARCH in lib64 lib; do
+        SRC="$SOURCE_VENDOR/$ARCH/$NAME"
+        DST="$WORK_DIR/vendor/$ARCH/$NAME"
+
+        if [ ! -s "$SRC" ] || [ ! -s "$DST" ]; then
+            LOG "- imagecodec ($ARCH): not present on both source and target, nothing to port"
+            continue
+        fi
+        if cmp -s "$SRC" "$DST"; then
+            LOG "- imagecodec ($ARCH): already identical to the source, skipping"
+            continue
+        fi
+
+        _CAM_ASSERT_LIB_COMPAT "$SRC" "$DST" "imagecodec $ARCH" || return 1
+
+        SRC_SYMS="$(_CAM_ELF_SYMS defined "$SRC")"
+        DST_SYMS="$(_CAM_ELF_SYMS defined "$DST")"
+        if [ -z "$SRC_SYMS" ] || [ -z "$DST_SYMS" ]; then
+            ABORT "imagecodec ($ARCH): unable to read the exported symbols (is readelf installed?)"
+            return 1
+        fi
+        ADDED="$(LC_ALL=C comm -13 <(printf '%s\n' "$DST_SYMS") <(printf '%s\n' "$SRC_SYMS"))"
+        REMOVED="$(LC_ALL=C comm -23 <(printf '%s\n' "$DST_SYMS") <(printf '%s\n' "$SRC_SYMS"))"
+
+        if [ -z "$ADDED" ]; then
+            LOG "- imagecodec ($ARCH): target already exports everything the source does, skipping"
+            continue
+        fi
+
+        if [ "$REMOVED" ]; then
+            SCAN_DIRS=()
+            for DIR in vendor/lib64 vendor/lib system/system/lib64 system/system/lib system_ext/lib64 product/lib64; do
+                if [ -d "$WORK_DIR/$DIR" ]; then
+                    SCAN_DIRS+=("$WORK_DIR/$DIR")
+                fi
+            done
+            CONFLICTS=""
+            if [ "${#SCAN_DIRS[@]}" -gt 0 ]; then
+                while IFS= read -r CONSUMER; do
+                    [ "$CONSUMER" != "$DST" ] || continue
+                    HITS="$(LC_ALL=C comm -12 <(_CAM_ELF_SYMS undefined "$CONSUMER") <(printf '%s\n' "$REMOVED"))"
+                    if [ "$HITS" ]; then
+                        CONFLICTS+="    ${CONSUMER#"$WORK_DIR"}: ${HITS//$'\n'/, }"$'\n'
+                    fi
+                done < <(grep -rlaF --include='*.so' -- "$NAME" "${SCAN_DIRS[@]}" 2> /dev/null || true)
+            fi
+            if [ "$CONFLICTS" ]; then
+                _LOG "imagecodec ($ARCH): the source library drops symbols that are still imported by:"$'\n'"${CONFLICTS}Port those consumers together with the library or keep the target's"
+                continue
+            fi
+        fi
+
+        LOG "- Porting $NAME ($ARCH) from source to vendor"
+        MODE="$(stat -c '%a' "$DST")"
+        EVAL "cp --remove-destination \"$SRC\" \"$DST\""
+        EVAL "chmod $MODE \"$DST\""
+        if ! cmp -s "$SRC" "$DST"; then
+            ABORT "imagecodec ($ARCH): ported library differs from the source"
+            return 1
+        fi
+        LOG "  exports gained: $(wc -l <<< "$ADDED"), dropped: $(if [ "$REMOVED" ]; then wc -l <<< "$REMOVED"; else echo 0; fi)"
+    done
+}
+_IMAGECODEC_PORT_SOURCE_TO_VENDOR || {
+    ABORT "Imagecodec port failed; stopping camera customize.sh"
+    exit 1
+}
+
+# Camera node features: the camera app rejects revisions it does not know
+# ("invalid node feature name [image_codec.samsung.v1]"), which makes it fall back to
+# ImageCodecDummyNode and crash. Align the target's revision with the source's.
+_CAM_SYNC_NODE_FEATURE "image_codec.samsung"
+_CAM_SYNC_NODE_FEATURE "selfie_correction.samsung"
+
 unset SOURCE_FIRMWARE_PATH TARGET_FIRMWARE_PATH \
     SOURCE_CAMERA_CONFIG_ACTION_CLASSIFIER TARGET_CAMERA_CONFIG_ACTION_CLASSIFIER \
     SOURCE_CAMERA_CONFIG_GPPM_SOLUTIONS TARGET_CAMERA_CONFIG_GPPM_SOLUTIONS \
@@ -587,4 +846,6 @@ unset SOURCE_FIRMWARE_PATH TARGET_FIRMWARE_PATH \
     SOURCE_SAIV_CONFIG_ARDOODLE_LIB TARGET_SAIV_CONFIG_ARDOODLE_LIB \
     SOURCE_CAMERA_CONFIG_VENDOR_LIB_INFO TARGET_CAMERA_CONFIG_VENDOR_LIB_INFO \
     SOURCE_CAMERA_DOCUMENTSCAN_SOLUTIONS TARGET_CAMERA_DOCUMENTSCAN_SOLUTIONS
-unset -f _LOG LOG_MISSING_PATCHES VALIDATE_CAMERA_MODEL_MANIFEST IS_PORTABLE_TFLITE
+unset -f _LOG LOG_MISSING_PATCHES VALIDATE_CAMERA_MODEL_MANIFEST IS_PORTABLE_TFLITE \
+    _CAM_ASSERT_NEEDED _CAM_ELF_SYMS _CAM_ASSERT_LIB_COMPAT _CAM_SYNC_NODE_FEATURE \
+    _IMAGECODEC_PORT_SOURCE_TO_VENDOR

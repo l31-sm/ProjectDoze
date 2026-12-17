@@ -1,0 +1,4 @@
+id=target_device_image
+name=Target Device Image
+author=l31
+description=Shows target device image in About phone from manual PNG, skips if not found

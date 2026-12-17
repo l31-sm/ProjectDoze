@@ -53,15 +53,91 @@ else
     fi
 fi
 
-if [ ! "$TARGET_OS_SINGLE_SYSTEM_IMAGE" ]; then
-    LOGE "TARGET_OS_SINGLE_SYSTEM_IMAGE is not set!"
+# Validate target configuration variables
+if [[ -z "$TARGET_SOC_TYPE" || -z "$TARGET_TYPE" || -z "$TARGET_CUSTOMIZE_TYPE" ]]; then
+    echo -e "\033[0;31m[ERROR] The variables TARGET_SOC_TYPE, TARGET_TYPE, and TARGET_CUSTOMIZE_TYPE might not be set in the target's config.sh.\033[0m" >&2
     exit 1
-elif [ ! -f "$SRC_DIR/unica/configs/$TARGET_OS_SINGLE_SYSTEM_IMAGE.sh" ]; then
-    LOGE "\"$TARGET_OS_SINGLE_SYSTEM_IMAGE\" is not a valid system image"
-    exit 1
-else
-    source "$SRC_DIR/unica/configs/$TARGET_OS_SINGLE_SYSTEM_IMAGE.sh" || exit 1
 fi
+
+
+# Validate SoC type
+case "$TARGET_SOC_TYPE" in
+    snapdragon|exynos)
+        ;;
+    *)
+        LOGE "\"$TARGET_SOC_TYPE\" is not a valid TARGET_SOC_TYPE. Use \"snapdragon\" or \"exynos\"."
+        exit 1
+        ;;
+esac
+
+# Validate target type
+case "$TARGET_TYPE" in
+    b|u)
+        ;;
+    *)
+        LOGE "\"$TARGET_TYPE\" is not a valid TARGET_TYPE. Use \"b\" or \"u\"."
+        exit 1
+        ;;
+esac
+
+# Validate customize type
+case "$TARGET_CUSTOMIZE_TYPE" in
+    common|snapdragon|exynos)
+        ;;
+    *)
+        LOGE "\"$TARGET_CUSTOMIZE_TYPE\" is not a valid TARGET_CUSTOMIZE_TYPE. Use \"common\", \"snapdragon\" or \"exynos\"."
+        exit 1
+        ;;
+esac
+
+# Select UN1CA configuration
+case "${TARGET_TYPE}_${TARGET_SOC_TYPE}" in
+    b_snapdragon)
+        TARGET_CONFIG_TYPE="$SRC_DIR/unica/configs/bqssi.sh"
+        ;;
+    b_exynos)
+        TARGET_CONFIG_TYPE="$SRC_DIR/unica/configs/bessi.sh"
+        ;;
+    u_snapdragon)
+        TARGET_CONFIG_TYPE="$SRC_DIR/unica/configs/uqssi.sh"
+        ;;
+    u_exynos)
+        TARGET_CONFIG_TYPE="$SRC_DIR/unica/configs/uessi.sh"
+        ;;
+esac
+
+# Check selected configuration
+if [[ ! -f "$TARGET_CONFIG_TYPE" ]]; then
+    LOGE "Configuration file not found: $TARGET_CONFIG_TYPE"
+    exit 1
+fi
+
+# Validate target SSI
+case "$TARGET_OS_SINGLE_SYSTEM_IMAGE" in
+    qssi|essi)
+        ;;
+    "")
+        LOGE "TARGET_OS_SINGLE_SYSTEM_IMAGE is not set!"
+        exit 1
+        ;;
+    *)
+        LOGE "\"$TARGET_OS_SINGLE_SYSTEM_IMAGE\" is not a valid system image. Use \"qssi\" or \"essi\"."
+        exit 1
+        ;;
+esac
+
+# Ensure SSI matches SoC
+case "$TARGET_SOC_TYPE:$TARGET_OS_SINGLE_SYSTEM_IMAGE" in
+    snapdragon:qssi|exynos:essi)
+        ;;
+    *)
+        LOGE "TARGET_OS_SINGLE_SYSTEM_IMAGE does not match TARGET_SOC_TYPE."
+        exit 1
+        ;;
+esac
+
+# Load selected configuration
+source "$TARGET_CONFIG_TYPE" || exit 1
 
 if [ -f "$OUT_DIR/config.sh" ]; then
     LOGW "config.sh already exists. Regenerating"
@@ -330,7 +406,7 @@ fi
 #   [SOURCE/TARGET]_LCD_CONFIG_HFR_MODE
 #     Integer containing the device variable refresh rate type.
 #     It can be checked in the following ways:
-#       - `LCD_CONFIG_HFR_MODE` value in the `com.samsung.android.hardware.secinputdev.SemInputFeatures` class inside `secinputdev-service.jar`
+#       - `LCD_CONFIG_HFR_MODE` value in the `com.android.server.power.PowerManagerUtil` class inside `services.jar`
 #       - "SEC_FLOATING_FEATURE_LCD_CONFIG_HFR_MODE" value in floating_feature.xml
 #
 #   [SOURCE/TARGET]_LCD_CONFIG_HFR_SUPPORTED_REFRESH_RATE
@@ -475,6 +551,11 @@ fi
     GET_BUILD_VAR "SOURCE_BOARD_API_LEVEL"
     GET_BUILD_VAR "TARGET_NAME"
     GET_BUILD_VAR "TARGET_CODENAME"
+    GET_BUILD_VAR "TARGET_SOC_TYPE"
+    GET_BUILD_VAR "TARGET_CUSTOMIZE_TYPE"
+    GET_BUILD_VAR "TARGET_TYPE"
+    GET_BUILD_VAR "SOURCE_HAS_UWB"
+    GET_BUILD_VAR "TARGET_HAS_UWB"
     GET_BUILD_VAR "TARGET_PLATFORM" "none"
     if [ "${#TARGET_ASSERT_MODEL[@]}" -ge 1 ]; then
         echo "TARGET_ASSERT_MODEL=\"$(IFS=":"; printf '%s' "${TARGET_ASSERT_MODEL[*]}")\""

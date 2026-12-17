@@ -13,6 +13,8 @@ ABORT()
         LOGE "$1"
     fi
     return 1
+    
+    exit 1
 }
 
 # APPLY_PATCH <partition> <apk/jar> <patch>

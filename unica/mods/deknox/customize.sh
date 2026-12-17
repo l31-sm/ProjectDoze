@@ -1,201 +1,202 @@
 # Fix SDHMS crash loop: siop_default.xml references OverheatComplexType.DEX which doesn't exist in the enum
 DECODE_APK "system" "system/priv-app/SamsungDeviceHealthManagerService/SamsungDeviceHealthManagerService.apk" || return 1
+
 _SDHMS_XML="$APKTOOL_DIR/system/priv-app/SamsungDeviceHealthManagerService/SamsungDeviceHealthManagerService.apk/assets/siop_default.xml"
+
+if [ ! -f "$_SDHMS_XML" ]; then
+    LOG "\033[0;31m! ERROR: SDHMS siop_default.xml not found\033[0m"
+    unset _SDHMS_XML
+    return 1
+fi
+
 if grep -q '<DEX ' "$_SDHMS_XML" 2>/dev/null; then
     LOG "- Removing unsupported DEX overheat complex type from SDHMS siop_default.xml"
-    sed -i '/<DEX /d' "$_SDHMS_XML"
+    sed -i '/<DEX /d' "$_SDHMS_XML" || return 1
 else
     LOG "- siop_default.xml: DEX entry not found (already removed or not present)"
 fi
+
 unset _SDHMS_XML
 
-# Nuke Knox HDM version (HdmManager method body differs in t2s vs S26U)
-DECODE_APK "system" "system/priv-app/SecSettings/SecSettings.apk" || return 1
-_HDM_SMALI="$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk/smali_classes3/com/samsung/android/knox/hdm/HdmManager.smali"
-LOG "- Nuking getHdmVersion() in /system/system/priv-app/SecSettings/SecSettings.apk/HdmManager.smali"
-python3 - "$_HDM_SMALI" << 'PYEOF'
-import sys, re
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = re.search(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    \.locals \d+\n\n'
-    r'    sget-object v0, Lcom/samsung/android/knox/hdm/HdmManager;->TAG:Ljava/lang/String;\n\n'
-    r'    const-string v1, "getHdmVersion\(\) on HdmManager\.java"\n\n'
-    r'    invoke-static \{v0, v1\}, Landroid/util/Log;->d\(Ljava/lang/String;Ljava/lang/String;\)I\n)'
-    r'.*?(\n    return-object v0\n\.end method)',
-    content, re.DOTALL
-)
-if not old:
-    print('WARNING: getHdmVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-new_body = (old.group(1) +
-    '\n    const/4 v0, 0x0' +
-    old.group(2))
-content = content[:old.start()] + new_body + content[old.end():]
-content = re.sub(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    )\.locals \d+',
-    r'\1.locals 2',
-    content, count=1
-)
-with open(path, 'w') as f:
-    f.write(content)
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: HdmManager getHdmVersion() fix failed\033[0m"; return 1; }
-unset _HDM_SMALI
 
-# Nuke Knox DualDAR and HDM version in SecSettingsIntelligence
-DECODE_APK "system" "system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk" || return 1
-_SSI_DIR="$APKTOOL_DIR/system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk"
-LOG "- Nuking getDualDARVersion() in /system/system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk"
-python3 - "$_SSI_DIR/smali_classes2/com/samsung/android/knox/ddar/DualDARPolicy.smali" << 'PYEOF'
+# Helper: patch a method inside a specific decoded APK/JAR.
+# Automatically detects smali/, smali_classes2/, smali_classes3/, etc.
+PATCH_KNOX_METHOD() {
+    python3 - "$@" <<'PYEOF'
+import re
 import sys
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = '    const-string v0, "1.9.0"\n\n    return-object v0\n.end method'
-new = '    const/4 v0, 0x0\n\n    return-object v0\n.end method'
-if old not in content:
-    print('WARNING: DualDARPolicy getDualDARVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-with open(path, 'w') as f:
-    f.write(content.replace(old, new, 1))
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: SecSettingsIntelligence DualDARPolicy fix failed\033[0m"; return 1; }
+from pathlib import Path
 
-LOG "- Nuking getHdmVersion() in /system/system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk"
-python3 - "$_SSI_DIR/smali_classes2/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
-import sys, re
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = re.search(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    \.locals \d+\n\n'
-    r'    sget-object v0, Lcom/samsung/android/knox/hdm/HdmManager;->TAG:Ljava/lang/String;\n\n'
-    r'    const-string v1, "getHdmVersion\(\) on HdmManager\.java"\n\n'
-    r'    invoke-static \{v0, v1\}, Landroid/util/Log;->d\(Ljava/lang/String;Ljava/lang/String;\)I\n)'
-    r'.*?(\n    return-object v0\n\.end method)',
-    content, re.DOTALL
-)
-if not old:
-    print('WARNING: getHdmVersion pattern not found', file=sys.stderr)
+if len(sys.argv) != 4:
+    print("ERROR: expected decoded_root, class_path and method_name", file=sys.stderr)
+    sys.exit(2)
+
+root = Path(sys.argv[1])
+class_path = sys.argv[2]
+method_name = sys.argv[3]
+
+if not root.is_dir():
+    print(f"ERROR: decoded directory not found: {root}", file=sys.stderr)
     sys.exit(1)
-new_body = (old.group(1) +
-    '\n    const/4 v0, 0x0' +
-    old.group(2))
-content = content[:old.start()] + new_body + content[old.end():]
-content = re.sub(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    )\.locals \d+',
-    r'\1.locals 2',
-    content, count=1
+
+# Search only inside the current APK/JAR.
+candidates = sorted(root.glob(f"smali*/{class_path}"))
+
+if len(candidates) != 1:
+    print(
+        f"ERROR: expected exactly one {class_path} in {root}; "
+        f"found {len(candidates)}",
+        file=sys.stderr
+    )
+    for candidate in candidates:
+        print(f"  {candidate}", file=sys.stderr)
+    sys.exit(1)
+
+smali_file = candidates[0]
+content = smali_file.read_text(encoding="utf-8")
+
+signature = re.escape(method_name) + r"\(\)Ljava/lang/String;"
+
+pattern = re.compile(
+    r"(?ms)^(\.method[^\n]*\b" + signature + r"[^\n]*\n)"
+    r".*?"
+    r"(^\.end method[ \t]*)"
 )
-with open(path, 'w') as f:
-    f.write(content)
+
+matches = list(pattern.finditer(content))
+
+if len(matches) != 1:
+    print(
+        f"ERROR: expected exactly one {method_name}()Ljava/lang/String; "
+        f"in {smali_file}; found {len(matches)}",
+        file=sys.stderr
+    )
+    sys.exit(1)
+
+match = matches[0]
+
+replacement = (
+    match.group(1)
+    + "    .locals 1\n\n"
+    + "    const/4 v0, 0x0\n\n"
+    + "    return-object v0\n"
+    + match.group(2)
+)
+
+updated = (
+    content[:match.start()]
+    + replacement
+    + content[match.end():]
+)
+
+smali_file.write_text(updated, encoding="utf-8")
+
+print(f"Patched {method_name}(): {smali_file}")
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: SecSettingsIntelligence HdmManager fix failed\033[0m"; return 1; }
+}
+
+
+# SecSettings
+DECODE_APK "system" "system/priv-app/SecSettings/SecSettings.apk" || return 1
+
+_SETTINGS_DIR="$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk"
+
+LOG "- Nuking SecSettings HdmManager.getHdmVersion()"
+
+PATCH_KNOX_METHOD "$_SETTINGS_DIR" \
+    "com/samsung/android/knox/hdm/HdmManager.smali" \
+    "getHdmVersion" || {
+        LOG "\033[0;31m! ERROR: SecSettings HdmManager patch failed\033[0m"
+        unset _SETTINGS_DIR
+        return 1
+    }
+
+unset _SETTINGS_DIR
+
+
+# SecSettingsIntelligence
+DECODE_APK "system" "system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk" || return 1
+
+_SSI_DIR="$APKTOOL_DIR/system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk"
+
+LOG "- Nuking SecSettingsIntelligence DualDARPolicy.getDualDARVersion()"
+
+PATCH_KNOX_METHOD "$_SSI_DIR" \
+    "com/samsung/android/knox/ddar/DualDARPolicy.smali" \
+    "getDualDARVersion" || {
+        LOG "\033[0;31m! ERROR: SecSettingsIntelligence DualDARPolicy patch failed\033[0m"
+        unset _SSI_DIR
+        return 1
+    }
+
+LOG "- Nuking SecSettingsIntelligence HdmManager.getHdmVersion()"
+
+PATCH_KNOX_METHOD "$_SSI_DIR" \
+    "com/samsung/android/knox/hdm/HdmManager.smali" \
+    "getHdmVersion" || {
+        LOG "\033[0;31m! ERROR: SecSettingsIntelligence HdmManager patch failed\033[0m"
+        unset _SSI_DIR
+        return 1
+    }
+
 unset _SSI_DIR
 
-# Nuke Knox DualDAR and HDM version in knoxsdk.jar
-DECODE_APK "system" "system/framework/knoxsdk.jar" || return 1
-_KNOX_DIR="$APKTOOL_DIR/system/framework/knoxsdk.jar"
-LOG "- Nuking getDualDARVersion() in /system/system/framework/knoxsdk.jar"
-python3 - "$_KNOX_DIR/smali/com/samsung/android/knox/ddar/DualDARPolicy.smali" << 'PYEOF'
-import sys
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = '    const-string v0, "1.9.0"\n\n    return-object v0\n.end method'
-new = '    const/4 v0, 0x0\n\n    return-object v0\n.end method'
-if old not in content:
-    print('WARNING: knoxsdk DualDARPolicy getDualDARVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-with open(path, 'w') as f:
-    f.write(content.replace(old, new, 1))
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: knoxsdk DualDARPolicy fix failed\033[0m"; return 1; }
 
-LOG "- Nuking getHdmVersion() in /system/system/framework/knoxsdk.jar"
-python3 - "$_KNOX_DIR/smali/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
-import sys, re
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = re.search(
-    r'(\.method public static greylist getHdmVersion\(\)Ljava/lang/String;\n    \.locals \d+\n\n'
-    r'    sget-object v0, Lcom/samsung/android/knox/hdm/HdmManager;->TAG:Ljava/lang/String;\n\n'
-    r'    const-string v1, "getHdmVersion\(\) on HdmManager\.java"\n\n'
-    r'    invoke-static \{v0, v1\}, Landroid/util/Log;->d\(Ljava/lang/String;Ljava/lang/String;\)I\n)'
-    r'.*?(\n    return-object v0\n\.end method)',
-    content, re.DOTALL
-)
-if not old:
-    print('WARNING: knoxsdk getHdmVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-new_body = (old.group(1) +
-    '\n    const/4 v0, 0x0' +
-    old.group(2))
-content = content[:old.start()] + new_body + content[old.end():]
-content = re.sub(
-    r'(\.method public static greylist getHdmVersion\(\)Ljava/lang/String;\n    )\.locals \d+',
-    r'\1.locals 2',
-    content, count=1
-)
-with open(path, 'w') as f:
-    f.write(content)
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: knoxsdk HdmManager fix failed\033[0m"; return 1; }
+# knoxsdk.jar
+DECODE_APK "system" "system/framework/knoxsdk.jar" || return 1
+
+_KNOX_DIR="$APKTOOL_DIR/system/framework/knoxsdk.jar"
+
+LOG "- Nuking knoxsdk DualDARPolicy.getDualDARVersion()"
+
+PATCH_KNOX_METHOD "$_KNOX_DIR" \
+    "com/samsung/android/knox/ddar/DualDARPolicy.smali" \
+    "getDualDARVersion" || {
+        LOG "\033[0;31m! ERROR: knoxsdk DualDARPolicy patch failed\033[0m"
+        unset _KNOX_DIR
+        return 1
+    }
+
+LOG "- Nuking knoxsdk HdmManager.getHdmVersion()"
+
+PATCH_KNOX_METHOD "$_KNOX_DIR" \
+    "com/samsung/android/knox/hdm/HdmManager.smali" \
+    "getHdmVersion" || {
+        LOG "\033[0;31m! ERROR: knoxsdk HdmManager patch failed\033[0m"
+        unset _KNOX_DIR
+        return 1
+    }
+
 unset _KNOX_DIR
 
-# Nuke Knox DualDAR and HDM version in StorageManager
-DECODE_APK "system_ext" "priv-app/StorageManager/StorageManager.apk" || return 1
-_SM_DIR="$APKTOOL_DIR/system_ext/priv-app/StorageManager/StorageManager.apk"
-LOG "- Nuking getDualDARVersion() in /system_ext/priv-app/StorageManager/StorageManager.apk"
-python3 - "$_SM_DIR/smali/com/samsung/android/knox/ddar/DualDARPolicy.smali" << 'PYEOF'
-import sys
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = '    const-string v0, "1.9.0"\n\n    return-object v0\n.end method'
-new = '    const/4 v0, 0x0\n\n    return-object v0\n.end method'
-if old not in content:
-    print('WARNING: StorageManager DualDARPolicy getDualDARVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-with open(path, 'w') as f:
-    f.write(content.replace(old, new, 1))
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: StorageManager DualDARPolicy fix failed\033[0m"; return 1; }
 
-LOG "- Nuking getHdmVersion() in /system_ext/priv-app/StorageManager/StorageManager.apk"
-python3 - "$_SM_DIR/smali/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
-import sys, re
-path = sys.argv[1]
-with open(path) as f:
-    content = f.read()
-old = re.search(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    \.locals \d+\n\n'
-    r'    sget-object v0, Lcom/samsung/android/knox/hdm/HdmManager;->TAG:Ljava/lang/String;\n\n'
-    r'    const-string v1, "getHdmVersion\(\) on HdmManager\.java"\n\n'
-    r'    invoke-static \{v0, v1\}, Landroid/util/Log;->d\(Ljava/lang/String;Ljava/lang/String;\)I\n)'
-    r'.*?(\n    return-object v0\n\.end method)',
-    content, re.DOTALL
-)
-if not old:
-    print('WARNING: StorageManager getHdmVersion pattern not found', file=sys.stderr)
-    sys.exit(1)
-new_body = (old.group(1) +
-    '\n    const/4 v0, 0x0' +
-    old.group(2))
-content = content[:old.start()] + new_body + content[old.end():]
-content = re.sub(
-    r'(\.method public static getHdmVersion\(\)Ljava/lang/String;\n    )\.locals \d+',
-    r'\1.locals 2',
-    content, count=1
-)
-with open(path, 'w') as f:
-    f.write(content)
-PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: StorageManager HdmManager fix failed\033[0m"; return 1; }
+# StorageManager
+DECODE_APK "system_ext" "priv-app/StorageManager/StorageManager.apk" || return 1
+
+_SM_DIR="$APKTOOL_DIR/system_ext/priv-app/StorageManager/StorageManager.apk"
+
+LOG "- Nuking StorageManager DualDARPolicy.getDualDARVersion()"
+
+PATCH_KNOX_METHOD "$_SM_DIR" \
+    "com/samsung/android/knox/ddar/DualDARPolicy.smali" \
+    "getDualDARVersion" || {
+        LOG "\033[0;31m! ERROR: StorageManager DualDARPolicy patch failed\033[0m"
+        unset _SM_DIR
+        return 1
+    }
+
+LOG "- Nuking StorageManager HdmManager.getHdmVersion()"
+
+PATCH_KNOX_METHOD "$_SM_DIR" \
+    "com/samsung/android/knox/hdm/HdmManager.smali" \
+    "getHdmVersion" || {
+        LOG "\033[0;31m! ERROR: StorageManager HdmManager patch failed\033[0m"
+        unset _SM_DIR
+        return 1
+    }
+
 unset _SM_DIR
+
 
 # KnoxGuard
 DELETE_FROM_WORK_DIR "system" "system/priv-app/KnoxGuard"

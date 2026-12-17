@@ -9,6 +9,7 @@ FORCE=false
 BUILD_ROM=false
 BUILD_TARGET_FILES=true
 BUILD_FLASHABLE_ZIP=false
+RESUME_FROM=""
 
 START_TIME="$(date +%s)"
 
@@ -32,6 +33,14 @@ PREPARE_SCRIPT()
         elif [[ "$1" == "--no-target-files" ]] || [[ "$1" == "-x" ]]; then
             BUILD_TARGET_FILES=false
             BUILD_FLASHABLE_ZIP=false
+        elif [[ "$1" == "--resume-from" ]]; then
+            if [ -z "${2:-}" ]; then
+                LOGE "Missing value for --resume-from"
+                PRINT_USAGE
+                exit 1
+            fi
+            RESUME_FROM="$2"
+            shift
         elif [[ "$1" == "--build-rom-zip" ]] || [[ "$1" == "-z" ]]; then
             BUILD_TARGET_FILES=true
             BUILD_FLASHABLE_ZIP=true
@@ -71,6 +80,7 @@ PRINT_USAGE()
     echo " -f, --force : Force ROM build" >&2
     echo " -x, --no-target-files : Do not build target-files zip" >&2
     echo " -z, --build-rom-zip : Build flashable zip" >&2
+    echo " --resume-from monotype|preload : Resume from a ROM mod" >&2
 }
 # ]
 
@@ -80,7 +90,39 @@ PREPARE_SCRIPT "$@"
 # record edits made while the build was running as already built, and the next run would skip them
 WORK_DIR_HASH="$(GET_WORK_DIR_HASH)"
 
-if $FORCE; then
+if [ -n "$RESUME_FROM" ] && [[ "$RESUME_FROM" != "preload" && "$RESUME_FROM" != "monotype" ]]; then
+    LOGE "Unsupported resume point: $RESUME_FROM (supported: monotype, preload)"
+    exit 1
+fi
+
+if [[ "$RESUME_FROM" == "preload" || "$RESUME_FROM" == "monotype" ]]; then
+    if [ -f "$WORK_DIR/.completed" ]; then
+        LOGE "Cannot resume: work_dir is already completed"
+        exit 1
+    fi
+
+    if [ ! -d "$WORK_DIR/configs" ]; then
+        LOGE "Cannot resume: work_dir/configs is missing"
+        exit 1
+    fi
+
+    if [ ! -d "$APKTOOL_DIR" ]; then
+        LOGE "Cannot resume: apktool directory is missing"
+        exit 1
+    fi
+
+    if [ ! -f "$WORK_DIR/system/system/preload/SBrowser/SBrowser.apk" ]; then
+        LOGE "Cannot resume: staged Samsung Internet APK is missing"
+        exit 1
+    fi
+
+    if ! find "$APKTOOL_DIR" -type d \( -name "*.apk" -o -name "*.jar" \) -print -quit | grep -q .; then
+        LOGE "Cannot resume: no decoded APK/JAR directories found"
+        exit 1
+    fi
+
+    BUILD_ROM=true
+elif $FORCE; then
     BUILD_ROM=true
 else
     if [ -f "$WORK_DIR/.completed" ]; then
@@ -100,6 +142,14 @@ trap 'PRINT_BUILD_OUTCOME' EXIT
 trap 'echo' INT
 
 if $BUILD_ROM; then
+    if [[ "$RESUME_FROM" == "preload" || "$RESUME_FROM" == "monotype" ]]; then
+        LOGW "Resuming from preload; preserving work_dir and apktool"
+
+        "$SRC_DIR/scripts/internal/apply_modules.sh" \
+            "$SRC_DIR/unica/mods" \
+            --start-from "$RESUME_FROM" \
+            --checkpoint-file "$WORK_DIR/.resume_mods" || exit 1
+    else
     [ -d "$APKTOOL_DIR" ] && rm -rf "$APKTOOL_DIR"
     [ -f "$WORK_DIR/.completed" ] && rm -f "$WORK_DIR/.completed"
     # Patches report non-applicable hunks here: start each build with an empty list (it used to grow across builds)
@@ -142,6 +192,8 @@ if $BUILD_ROM; then
         LOG_STEP_OUT
     fi
 
+    fi
+
     if [ -d "$APKTOOL_DIR" ]; then
         LOG_STEP_IN true "Building APKs/JARs"
 
@@ -174,6 +226,7 @@ if $BUILD_ROM; then
     LOG_STEP_OUT
 
     echo -n "$WORK_DIR_HASH" > "$WORK_DIR/.completed"
+    rm -f "$WORK_DIR/.resume_mods" "$WORK_DIR/.resume_mods.tmp"
 
     if [ -s "$OUT_DIR/skipped_patches.txt" ]; then
         LOGW "$(wc -l < "$OUT_DIR/skipped_patches.txt") patch(es) were skipped as non-applicable, see ${OUT_DIR//$SRC_DIR\//}/skipped_patches.txt"
