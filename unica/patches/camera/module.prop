@@ -1,4 +1,5 @@
 id=camera
 name=Camera patches
-author=salvogiangri & patches by l31
-description=Applies camera-specific patches in work dir.
+author=salvogiangri & patches by @l31
+description=Patch source camera to work with target (S22 series)
+
