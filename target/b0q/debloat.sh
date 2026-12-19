@@ -39,3 +39,11 @@ PRODUCT_DEBLOAT+="$(find "$WORK_DIR/product/app" "$WORK_DIR/product/priv-app" \
        -o -iname 'SmartSwitch*' \
        -o -iname 'EasyMover*' \) \
     2>/dev/null | sed "s|$WORK_DIR/product/||g")"
+    
+    
+# Qualcomm QCC 1.2 HAL (incompatible with b0q vendor; causes RescueParty bootloop)
+SYSTEM_EXT_DEBLOAT+="
+bin/qccsyshal@1.2-service
+etc/init/vendor.qti.hardware.qccsyshal@1.2-service.rc
+"
+
