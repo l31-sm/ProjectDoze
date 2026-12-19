@@ -33,7 +33,13 @@
 
 **ProjectDoze** is an unofficial fork of [K4_un1ca](https://github.com/kusti420/k4_un1ca), itself based on the [UN1CA](https://github.com/salvogiangri/UN1CA) Samsung custom-firmware build system.
 
-The project adapts the One UI 9 porting work across the **Snapdragon Samsung Galaxy S22 family**: Galaxy S22 (`g0q`), Galaxy S22+ (`r0q`) and Galaxy S22 Ultra (`b0q`). The initial working build was created by modifying **UN1CA 4.0**, using the **Galaxy S23 Ultra firmware base**; Galaxy S23 firmware components are also part of the donor/base work described for this port. The exact source firmware revisions and component mapping should be taken from the matching build configuration and release notes, not assumed from the device names alone.
+The project adapts the One UI 9 porting work across the **Snapdragon Samsung Galaxy S22 family**:
+
+- **Galaxy S22 (`r0q`)**
+- **Galaxy S22+ (`g0q`)**
+- **Galaxy S22 Ultra (`b0q`)**
+
+The initial working build was created by modifying **UN1CA 4.0**, using the **Galaxy S23 Ultra firmware base**. Galaxy S23 firmware components are also part of the donor/base work described for this port. The exact source firmware revisions and component mapping should be taken from the matching build configuration and release notes, not assumed from the device names alone.
 
 The upstream One UI 9 work used by this development line originates from [MonsterROM](https://github.com/devcore94/MonsterROM). ProjectDoze brings together device-specific configuration, patches, modifications and build resources needed for its own development.
 
@@ -43,13 +49,15 @@ The goal is to explore a modern Samsung software experience on supported hardwar
 
 <sub>Development status: experimental / work in progress</sub>
 
-- **Device targets:** `g0q` — Galaxy S22 Snapdragon; `r0q` — Galaxy S22+ Snapdragon; `b0q` — Galaxy S22 Ultra Snapdragon.
+- **Device targets:**
+  - `r0q` — Galaxy S22 Snapdragon.
+  - `g0q` — Galaxy S22+ Snapdragon.
+  - `b0q` — Galaxy S22 Ultra Snapdragon.
 - **Operating system:** One UI 9 based on Android 17.
 - **Porting foundation:** UN1CA 4.0, adapted from the Galaxy S23 Ultra firmware base, with Galaxy S23 donor components where specified by the port.
-- **Supported bootloader-unlockable model families reported for the initial Snapdragon build:** `SM-S908E`, `SM-S9080` and `SM-S908N`. Compatibility still depends on the exact model, bootloader state and firmware revision.
-- **`r0q` (Galaxy S22+ Snapdragon):** publicly released.
+- **`r0q` (Galaxy S22 Snapdragon):** publicly released.
 - **`b0q` (Galaxy S22 Ultra Snapdragon):** published port; development and validation continue.
-- **`g0q` (Galaxy S22 Snapdragon):** build currently in progress; not yet a confirmed public release.
+- **`g0q` (Galaxy S22+ Snapdragon):** build currently in progress; not yet a confirmed public release.
 - **Validation:** status and feature support are target-specific. A target's presence does not prove that every variant or feature is stable.
 - **Public packages:** check Releases and the matching target documentation; source commits are not necessarily installable releases.
 
@@ -57,11 +65,11 @@ The goal is to explore a modern Samsung software experience on supported hardwar
 
 | Device | Codename | Platform | ProjectDoze status |
 |---|---|---|---|
-| Samsung Galaxy S22 Snapdragon | `g0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Build in progress; release not yet confirmed |
-| Samsung Galaxy S22+ Snapdragon | `r0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Publicly released |
+| Samsung Galaxy S22 Snapdragon | `r0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Publicly released |
+| Samsung Galaxy S22+ Snapdragon | `g0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Build in progress; release not yet confirmed |
 | Samsung Galaxy S22 Ultra Snapdragon | `b0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Published port; ongoing development and validation |
 
-**Important:** `g0q`, `r0q` and `b0q` are separate Snapdragon device targets. Use only the package and instructions matching the exact device codename and model. These targets do not cover Exynos variants.
+**Important:** `r0q`, `g0q` and `b0q` are separate Snapdragon device targets. Use only the package and instructions matching the exact device codename and model. These targets do not cover Exynos variants.
 
 ## Project components
 
@@ -70,28 +78,37 @@ The repository is organized around the upstream build system and ProjectDoze-spe
 | Path | Purpose |
 |---|---|
 | `unica/` | Build-system modifications, patches, integrations and system customizations |
-| `target/g0q/`, `target/r0q/`, `target/b0q/` | Device-specific target configurations for the Galaxy S22, S22+ and S22 Ultra Snapdragon |
+| `target/r0q/` | Galaxy S22 Snapdragon device-specific configuration |
+| `target/g0q/` | Galaxy S22+ Snapdragon device-specific configuration |
+| `target/b0q/` | Galaxy S22 Ultra Snapdragon device-specific configuration |
 | `prebuilts/` | Prebuilt tools and firmware-derived resources required by parts of the build process |
 | `scripts/` | Helper scripts used by the project |
 | `.github/` | Repository contribution and ownership configuration |
 
-The exact contents may change as development progresses. Check the source tree and commit history for the current implementation. The ROM's donor firmware lineage includes Galaxy S23 and Galaxy S23 Ultra components, while the visual package includes Galaxy S25+ wallpapers.
+The exact contents may change as development progresses. Check the source tree and commit history for the current implementation.
+
+The ROM's donor firmware lineage includes Galaxy S23 and Galaxy S23 Ultra components, while the visual package includes Galaxy S25+ wallpapers.
 
 ## Features and inherited functionality
 
-ProjectDoze builds on the feature set and infrastructure developed by UN1CA and its related projects. Depending on the selected base, device target, required proprietary components and current patches, the inherited feature set may include:
+ProjectDoze builds on the feature set and infrastructure developed by UN1CA and its related projects.
 
-- Samsung One UI applications and framework integrations from the S23/S23 Ultra donor firmware lineage.
+Depending on the selected base, device target, required proprietary components and current patches, the inherited or integrated feature set may include:
+
+- Samsung One UI applications and framework integrations from the Galaxy S23 / S23 Ultra donor firmware lineage.
 - Galaxy S25+ wallpapers and selected visual resources.
+- Galaxy AI and other Samsung software features.
+- Samsung S Pen support.
+- Knox Patch integration.
+- Play Integrity Fix (PIF).
 - Samsung customization and system-level modifications.
-- Galaxy AI-related components where supported by the base firmware and device.
 - Samsung DeX support where supported by the hardware and required components.
 - System debloating and configurable package modifications.
 - Additional CSC and regional features, depending on the firmware base.
 - Performance, interface and usability adjustments.
-- Build-time patches and modifications maintained in `unica/` and the device target.
+- Build-time patches and modifications maintained in `unica/` and the device targets.
 
-This is an inherited/implemented feature overview, **not a guarantee that every item is currently functional in every ProjectDoze build**. Check target-specific documentation and testing reports before relying on a feature.
+This is an overview of inherited and integrated functionality, **not a guarantee that every item is currently functional in every ProjectDoze build**. Check target-specific documentation and testing reports before relying on a feature.
 
 ## Building
 
@@ -102,7 +119,10 @@ Before building:
 1. Read the upstream documentation and the scripts/configuration in this repository.
 2. Verify that your build environment satisfies the requirements of the current upstream build system.
 3. Use firmware and resources that match the exact target and required binary revision.
-4. Review the target configuration matching your device under `target/g0q/`, `target/r0q/` or `target/b0q/`.
+4. Review the target configuration matching your device:
+   - `target/r0q/` — Galaxy S22 Snapdragon.
+   - `target/g0q/` — Galaxy S22+ Snapdragon.
+   - `target/b0q/` — Galaxy S22 Ultra Snapdragon.
 5. Check the repository's current issues and commit history for known build problems.
 
 > [!NOTE]
@@ -131,7 +151,9 @@ These are reports from an initial test build, not a promise about every later Pr
 
 There is no universal installation procedure for every device or build.
 
-Only install a package when its release notes explicitly identify your exact device variant, firmware requirements, recovery requirements and installation procedure. Back up important data first. Never cross-flash between `g0q`, `r0q` and `b0q`, or use these Snapdragon packages on Exynos devices.
+Only install a package when its release notes explicitly identify your exact device variant, firmware requirements, recovery requirements and installation procedure. Back up important data first.
+
+**Never cross-flash between `r0q`, `g0q` and `b0q`.** Do not use these Snapdragon packages on Exynos devices.
 
 If no official ProjectDoze release and matching installation guide are available for your device, treat the repository as source code for development—not as an end-user ROM download.
 
