@@ -13,3 +13,10 @@ security/unica_platform.pk8
 !.gitignore
 !.gitmodules
 external/
+
+# Local files - ProjectDoze
+/check.txt
+/galaxyai.txt
+/pa2qxxx-extracted/
+/to-send-chatgpt.txt
+/*entity-github*/
