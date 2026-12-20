@@ -19,7 +19,7 @@
   ·
   <a href="#download">Download</a>
   ·
-  <a href="https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/">XDA thread</a>
+  <a href="#xda-threads">XDA threads</a>
   ·
   <a href="https://github.com/l31-sm/ProjectDoze/issues">Bug reports</a>
   ·
@@ -59,18 +59,18 @@ The goal is to explore a modern Samsung software experience on supported hardwar
   - `b0q`: Galaxy S22 Ultra Snapdragon.
 - **Operating system:** One UI 9 based on Android 17.
 - **Porting foundation:** UN1CA 4.0, adapted from the Galaxy S23 Ultra firmware base, with Galaxy S23 donor components where specified by the port.
-- **`r0q` (Galaxy S22 Snapdragon):** publicly released.
+- **`r0q` (Galaxy S22 Snapdragon):** publicly released and ready to download.
+- **`g0q` (Galaxy S22+ Snapdragon):** ROM in development, but there is no tester with the device yet; no public download yet.
 - **`b0q` (Galaxy S22 Ultra Snapdragon):** published port; development and validation continue.
-- **`g0q` (Galaxy S22+ Snapdragon):** build currently in progress; not yet a confirmed public release.
 - **Validation:** status and feature support are target-specific. A target's presence does not prove that every variant or feature is stable.
-- **Public packages:** see the [Download](#download) section and the matching [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/); source commits are not necessarily installable releases.
+- **Public packages:** see the [Download](#download) section and the matching [XDA thread](#xda-threads) for your device; source commits are not necessarily installable releases.
 
 ## Device targets
 
 | Device | Codename | Platform | ProjectDoze status |
 |---|---|---|---|
 | Samsung Galaxy S22 Snapdragon | `r0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Publicly released |
-| Samsung Galaxy S22+ Snapdragon | `g0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Build in progress; release not yet confirmed |
+| Samsung Galaxy S22+ Snapdragon | `g0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | In development; no tester yet, no public download yet |
 | Samsung Galaxy S22 Ultra Snapdragon | `b0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Published port; ongoing development and validation |
 
 **Important:** `r0q`, `g0q` and `b0q` are separate Snapdragon device targets. Use only the package and instructions matching the exact device codename and model. These targets do not cover Exynos variants.
@@ -78,31 +78,41 @@ The goal is to explore a modern Samsung software experience on supported hardwar
 ## Download
 
 <p align="center">
-  <a href="https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/"><img src="https://img.shields.io/badge/XDA-Thread-orange?style=for-the-badge" alt="XDA thread"/></a>
+  <a href="https://xdaforums.com/t/rom-unofficial-android-17-one-ui-9-one-ui-9-on-the-galaxy-s22-snapdragon-no-longer-a-dream.4810922/"><img src="https://img.shields.io/badge/XDA-Galaxy_S22-orange?style=for-the-badge" alt="XDA Galaxy S22 thread"/></a>
+  <a href="https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/"><img src="https://img.shields.io/badge/XDA-Galaxy_S22_Ultra-orange?style=for-the-badge" alt="XDA Galaxy S22 Ultra thread"/></a>
   <a href="https://gofile.io/d/GNf9DI6k"><img src="https://img.shields.io/badge/Download-Gofile-blue?style=for-the-badge" alt="Download on Gofile"/></a>
   <a href="https://t.me/projectdozee"><img src="https://img.shields.io/badge/Telegram-Community-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram community"/></a>
 </p>
 
-### Latest public build linked here
+### Public builds
 
-| Device | Codename | Version | File | Size | Download |
-|---|---|---|---|---|---|
-| Samsung Galaxy S22 Ultra Snapdragon | `b0q` | v1.0.0 | `ProjectDoze-v1.0.0_b0q.zip` | 7.3 GB | [Gofile](https://gofile.io/d/GNf9DI6k) |
+| Device | Codename | Status | File | Size | Download | XDA |
+|---|---|---|---|---|---|---|
+| Samsung Galaxy S22 Snapdragon | `r0q` | Publicly released | See the Gofile folder | - | [Gofile](https://gofile.io/d/GNf9DI6k) | [Thread](https://xdaforums.com/t/rom-unofficial-android-17-one-ui-9-one-ui-9-on-the-galaxy-s22-snapdragon-no-longer-a-dream.4810922/) |
+| Samsung Galaxy S22+ Snapdragon | `g0q` | In development, no tester yet | No public package yet | - | - | - |
+| Samsung Galaxy S22 Ultra Snapdragon | `b0q` | Published | `ProjectDoze-v1.0.0_b0q.zip` | 7.3 GB | [Gofile](https://gofile.io/d/GNf9DI6k) | [Thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/) |
 
-- **Supported models:** SM-S908E, SM-S908U and SM-S908W.
+- **Galaxy S22 Ultra (`b0q`) supported models:** SM-S908E, SM-S908U and SM-S908W.
 - **Android / One UI:** Android 17 / One UI 9.
-- **Release date:** December 19, 2026.
+- **Galaxy S22 Ultra (`b0q`) v1.0.0 release date:** December 19, 2026.
 
 > [!WARNING]
-> This package is only for the Snapdragon Galaxy S22 Ultra (`b0q`). Do not flash it on `r0q`, `g0q`, or any Exynos variant.
+> Each package is only for its exact device codename. Do not flash an `r0q` package on `g0q` or `b0q`, do not flash a `b0q` package on `r0q` or `g0q`, and do not use any of these packages on Exynos variants.
 
-### XDA thread
+### Galaxy S22+ (`g0q`) status
 
-Installation instructions, screenshots, known issues, updates and bug reports for the Galaxy S22 Ultra build are available in the XDA thread:
+The Galaxy S22+ (`g0q`) ROM is in development, but there is no tester with the device yet. Because of that, there is no public `g0q` download yet and the build has not been confirmed on real hardware.
 
-**[[ROM][UNOFFICIAL] OneUI 9 / Android 17 for Galaxy S22 Ultra Snapdragon](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/)**
+If you own a Snapdragon Galaxy S22+ (`g0q`) and want to help with testing, get in touch through [Telegram](https://t.me/projectdozee) or [GitHub Discussions](https://github.com/l31-sm/ProjectDoze/discussions). Do not flash the `r0q` or `b0q` packages on a `g0q` device.
 
-Read the complete installation instructions in the XDA thread before flashing, including any required files mentioned there.
+### XDA threads
+
+Installation instructions, screenshots, known issues, updates and bug reports are available in the XDA thread matching your device:
+
+- **Galaxy S22 (`r0q`):** [[ROM][UNOFFICIAL][ANDROID 17][ONE UI 9] One UI 9 on the Galaxy S22 (Snapdragon) - No Longer a Dream!](https://xdaforums.com/t/rom-unofficial-android-17-one-ui-9-one-ui-9-on-the-galaxy-s22-snapdragon-no-longer-a-dream.4810922/)
+- **Galaxy S22 Ultra (`b0q`):** [[ROM][UNOFFICIAL] OneUI 9 / Android 17 for Galaxy S22 Ultra Snapdragon](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/)
+
+Read the complete installation instructions in the XDA thread for your exact device before flashing, including any required files mentioned there.
 
 **Community:** [Telegram](https://t.me/projectdozee)
 
@@ -180,7 +190,7 @@ The initial public demonstration of the Snapdragon S22 Ultra One UI 9 port repor
 - **Secure Folder:** reported working in the test build with the relevant KnoxPatch setup.
 - The port was reported to preserve bootloader-unlock capability on compatible/unlockable variants.
 
-These are reports from an initial test build, not a promise about every later ProjectDoze revision or every device target. Functionality can change as patches, firmware components and device configurations evolve. Check the latest issue reports, release notes and the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
+These are reports from an initial test build, not a promise about every later ProjectDoze revision or every device target. Functionality can change as patches, firmware components and device configurations evolve. Check the latest issue reports, release notes and the [XDA thread](#xda-threads) matching your device.
 
 ## Installation
 
@@ -190,9 +200,9 @@ Only install a package when its release notes explicitly identify your exact dev
 
 **Never cross-flash between `r0q`, `g0q` and `b0q`.** Do not use these Snapdragon packages on Exynos devices.
 
-For the Galaxy S22 Ultra (`b0q`) v1.0.0 package linked in the [Download](#download) section, follow the complete installation guide in the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
+For the Galaxy S22 (`r0q`) and Galaxy S22 Ultra (`b0q`) packages linked in the [Download](#download) section, follow the complete installation guide in the [XDA thread](#xda-threads) matching your exact device.
 
-For any target without a public package linked in the Download section, treat this repository as source code for development, not as an end-user ROM download.
+The Galaxy S22+ (`g0q`) ROM is still in development and has no tester yet, so there is no public `g0q` package to install. For any target without a public package linked in the Download section, treat this repository as source code for development, not as an end-user ROM download.
 
 ## Reporting bugs
 
@@ -204,7 +214,7 @@ Before opening an issue:
 - Describe what you expected and what actually happened.
 - Attach relevant logs, with personal information, account data, tokens and other secrets removed.
 
-Use [GitHub Issues](https://github.com/l31-sm/ProjectDoze/issues) for bug reports and [Discussions](https://github.com/l31-sm/ProjectDoze/discussions) for questions and development ideas. For the Galaxy S22 Ultra build, you can also report issues in the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
+Use [GitHub Issues](https://github.com/l31-sm/ProjectDoze/issues) for bug reports and [Discussions](https://github.com/l31-sm/ProjectDoze/discussions) for questions and development ideas. For the Galaxy S22 (`r0q`) and Galaxy S22 Ultra (`b0q`) builds, you can also report issues in the [XDA thread](#xda-threads) matching your device.
 
 Do not report ProjectDoze-specific problems to the upstream UN1CA or K4_un1ca repositories unless the issue is independently reproducible there.
 
