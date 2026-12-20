@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>An experimental One UI 9 bring-up for the Samsung Galaxy S22 family.</strong>
+  <strong>An experimental One UI 9 bring-up for the 【entity-Samsung¦canonical_name=Samsung】 Galaxy S22 family.</strong>
 </p>
 
 <p align="center">
@@ -17,6 +17,10 @@
 <p align="center">
   <a href="https://github.com/l31-sm/ProjectDoze">Repository</a>
   ·
+  <a href="#download">Download</a>
+  ·
+  <a href="https://xdaforums.[STRIPPED 71 bytes].4810316/">XDA thread</a>
+  ·
   <a href="https://github.com/l31-sm/ProjectDoze/issues">Bug reports</a>
   ·
   <a href="https://github.com/l31-sm/ProjectDoze/discussions">Discussions</a>
@@ -25,15 +29,15 @@
 > [!WARNING]
 > **ProjectDoze is experimental software.**
 >
-> This repository contains an unofficial community project and actively developed device bring-ups. It is not official Samsung firmware, is not affiliated with Samsung, and is not an official release of UN1CA, K4_un1ca or MonsterROM.
+> This repository contains an unofficial community project and actively developed device bring-ups. It is not official 【entity-Samsung¦canonical_name=Samsung】 firmware, is not affiliated with 【entity-Samsung¦canonical_name=Samsung】, and is not an official release of UN1CA, K4_un1ca or MonsterROM.
 >
 > Do not assume that every feature listed by upstream projects works on every ProjectDoze target. Device support, installation requirements and known issues must be checked against the relevant target documentation and release notes. Flashing custom firmware carries risks, including data loss or an unbootable device.
 
 ## About ProjectDoze
 
-**ProjectDoze** is an unofficial fork of [K4_un1ca](https://github.com/kusti420/k4_un1ca), itself based on the [UN1CA](https://github.com/salvogiangri/UN1CA) Samsung custom-firmware build system.
+**ProjectDoze** is an unofficial fork of [K4_un1ca](https://github.com/kusti420/k4_un1ca), itself based on the [UN1CA](https://github.com/salvogiangri/UN1CA) 【entity-Samsung¦canonical_name=Samsung】 custom-firmware build system.
 
-The project adapts the One UI 9 porting work across the **Snapdragon Samsung Galaxy S22 family**:
+The project adapts the One UI 9 porting work across the **【entity-Snapdragon¦canonical_name=Snapdragon】 【entity-Samsung¦canonical_name=Samsung】 Galaxy S22 family**:
 
 - **Galaxy S22 (`r0q`)**
 - **Galaxy S22+ (`g0q`)**
@@ -43,33 +47,64 @@ The initial working build was created by modifying **UN1CA 4.0**, using the **Ga
 
 The upstream One UI 9 work used by this development line originates from [MonsterROM](https://github.com/devcore94/MonsterROM). ProjectDoze brings together device-specific configuration, patches, modifications and build resources needed for its own development.
 
-The goal is to explore a modern Samsung software experience on supported hardware while keeping the work reproducible, organized and open to community review.
+The goal is to explore a modern 【entity-Samsung¦canonical_name=Samsung】 software experience on supported hardware while keeping the work reproducible, organized and open to community review.
 
 ### Project status
 
 <sub>Development status: experimental / work in progress</sub>
 
 - **Device targets:**
-  - `r0q` — Galaxy S22 Snapdragon.
-  - `g0q` — Galaxy S22+ Snapdragon.
-  - `b0q` — Galaxy S22 Ultra Snapdragon.
+    - `r0q`: Galaxy S22 【entity-Snapdragon¦canonical_name=Snapdragon】.
+    - `g0q`: Galaxy S22+ 【entity-Snapdragon¦canonical_name=Snapdragon】.
+    - `b0q`: Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】.
 - **Operating system:** One UI 9 based on Android 17.
 - **Porting foundation:** UN1CA 4.0, adapted from the Galaxy S23 Ultra firmware base, with Galaxy S23 donor components where specified by the port.
-- **`r0q` (Galaxy S22 Snapdragon):** publicly released.
-- **`b0q` (Galaxy S22 Ultra Snapdragon):** published port; development and validation continue.
-- **`g0q` (Galaxy S22+ Snapdragon):** build currently in progress; not yet a confirmed public release.
+- **`r0q` (Galaxy S22 【entity-Snapdragon¦canonical_name=Snapdragon】):** publicly released.
+- **`b0q` (Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】):** published port; development and validation continue.
+- **`g0q` (Galaxy S22+ 【entity-Snapdragon¦canonical_name=Snapdragon】):** build currently in progress; not yet a confirmed public release.
 - **Validation:** status and feature support are target-specific. A target's presence does not prove that every variant or feature is stable.
-- **Public packages:** check Releases and the matching target documentation; source commits are not necessarily installable releases.
+- **Public packages:** see the [Download](#download) section and the matching [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/); source commits are not necessarily installable releases.
 
 ## Device targets
 
 | Device | Codename | Platform | ProjectDoze status |
 |---|---|---|---|
-| Samsung Galaxy S22 Snapdragon | `r0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Publicly released |
-| Samsung Galaxy S22+ Snapdragon | `g0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Build in progress; release not yet confirmed |
-| Samsung Galaxy S22 Ultra Snapdragon | `b0q` | Qualcomm Snapdragon 8 Gen 1 / SM8450 | Published port; ongoing development and validation |
+| Samsung Galaxy S22 【entity-Snapdragon¦canonical_name=Snapdragon】 | `r0q` | Qualcomm 【entity-Snapdragon¦canonical_name=Snapdragon】 8 Gen 1 / SM8450 | Publicly released |
+| Samsung Galaxy S22+ 【entity-Snapdragon¦canonical_name=Snapdragon】 | `g0q` | Qualcomm 【entity-Snapdragon¦canonical_name=Snapdragon】 8 Gen 1 / SM8450 | Build in progress; release not yet confirmed |
+| Samsung Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】 | `b0q` | Qualcomm 【entity-Snapdragon¦canonical_name=Snapdragon】 8 Gen 1 / SM8450 | Published port; ongoing development and validation |
 
-**Important:** `r0q`, `g0q` and `b0q` are separate Snapdragon device targets. Use only the package and instructions matching the exact device codename and model. These targets do not cover Exynos variants.
+**Important:** `r0q`, `g0q` and `b0q` are separate 【entity-Snapdragon¦canonical_name=Snapdragon】 device targets. Use only the package and instructions matching the exact device codename and model. These targets do not cover Exynos variants.
+
+## Download
+
+<p align="center">
+  <a href="https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/"><img src="https://img.shields.io/badge/XDA-Thread-orange?style=for-the-badge" alt="XDA thread"/></a>
+  <a href="https://gofile.io/d/GNf9DI6k"><img src="https://img.shields.io/badge/Download-Gofile-blue?style=for-the-badge" alt="Download on Gofile"/></a>
+  <a href="https://t.me/projectdozee"><img src="https://img.shields.io/badge/Telegram-Community-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram community"/></a>
+</p>
+
+### Latest public build linked here
+
+| Device | Codename | Version | File | Size | Download |
+|---|---|---|---|---|---|
+| 【entity-Samsung¦canonical_name=Samsung】 Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】 | `b0q` | v1.0.0 | `ProjectDoze-v1.0.0_b0q.zip` | 7.3 GB | [Gofile](https://gofile.io/d/GNf9DI6k) |
+
+- **Supported models:** SM-S908E, SM-S908U and SM-S908W.
+- **Android / One UI:** Android 17 / One UI 9.
+- **Release date:** December 19, 2026.
+
+> [!WARNING]
+> This package is only for the 【entity-Snapdragon¦canonical_name=Snapdragon】 Galaxy S22 Ultra (`b0q`). Do not flash it on `r0q`, `g0q`, or any Exynos variant.
+
+### XDA thread
+
+Installation instructions, screenshots, known issues, updates and bug reports for the Galaxy S22 Ultra build are available in the XDA thread:
+
+**[[ROM][UNOFFICIAL] OneUI 9 / Android 17 for Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/)**
+
+Read the complete installation instructions in the XDA thread before flashing, including any required files mentioned there.
+
+**Community:** [Telegram](https://t.me/projectdozee)
 
 ## Project components
 
@@ -78,9 +113,9 @@ The repository is organized around the upstream build system and ProjectDoze-spe
 | Path | Purpose |
 |---|---|
 | `unica/` | Build-system modifications, patches, integrations and system customizations |
-| `target/r0q/` | Galaxy S22 Snapdragon device-specific configuration |
-| `target/g0q/` | Galaxy S22+ Snapdragon device-specific configuration |
-| `target/b0q/` | Galaxy S22 Ultra Snapdragon device-specific configuration |
+| `target/r0q/` | Galaxy S22 【entity-Snapdragon¦canonical_name=Snapdragon】 device-specific configuration |
+| `target/g0q/` | Galaxy S22+ 【entity-Snapdragon¦canonical_name=Snapdragon】 device-specific configuration |
+| `target/b0q/` | Galaxy S22 Ultra 【entity-Snapdragon¦canonical_name=Snapdragon】 device-specific configuration |
 | `prebuilts/` | Prebuilt tools and firmware-derived resources required by parts of the build process |
 | `scripts/` | Helper scripts used by the project |
 | `.github/` | Repository contribution and ownership configuration |
@@ -120,9 +155,9 @@ Before building:
 2. Verify that your build environment satisfies the requirements of the current upstream build system.
 3. Use firmware and resources that match the exact target and required binary revision.
 4. Review the target configuration matching your device:
-   - `target/r0q/` — Galaxy S22 Snapdragon.
-   - `target/g0q/` — Galaxy S22+ Snapdragon.
-   - `target/b0q/` — Galaxy S22 Ultra Snapdragon.
+      - `target/r0q/`: Galaxy S22 Snapdragon.
+      - `target/g0q/`: Galaxy S22+ Snapdragon.
+      - `target/b0q/`: Galaxy S22 Ultra Snapdragon.
 5. Check the repository's current issues and commit history for known build problems.
 
 > [!NOTE]
@@ -141,11 +176,11 @@ The initial public demonstration of the Snapdragon S22 Ultra One UI 9 port repor
 - One UI 9 / Android 17 successfully booted on the Snapdragon Galaxy S22 Ultra.
 - Most tested functions were reported as working in that test build.
 - **Stock Camera video recording:** reported not working in the normal camera mode; Pro Video was reported as a workaround.
-- **Samsung Pass and Samsung Wallet:** reported not working because they perform deeper Knox state checks.
+- **【entity-Samsung¦canonical_name=Samsung】 Pass and 【entity-Samsung¦canonical_name=Samsung】 Wallet:** reported not working because they perform deeper Knox state checks.
 - **Secure Folder:** reported working in the test build with the relevant KnoxPatch setup.
 - The port was reported to preserve bootloader-unlock capability on compatible/unlockable variants.
 
-These are reports from an initial test build, not a promise about every later ProjectDoze revision or every device target. Functionality can change as patches, firmware components and device configurations evolve. Check the latest issue reports and release notes.
+These are reports from an initial test build, not a promise about every later ProjectDoze revision or every device target. Functionality can change as patches, firmware components and device configurations evolve. Check the latest issue reports, release notes and the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
 
 ## Installation
 
@@ -155,7 +190,9 @@ Only install a package when its release notes explicitly identify your exact dev
 
 **Never cross-flash between `r0q`, `g0q` and `b0q`.** Do not use these Snapdragon packages on Exynos devices.
 
-If no official ProjectDoze release and matching installation guide are available for your device, treat the repository as source code for development—not as an end-user ROM download.
+For the Galaxy S22 Ultra (`b0q`) v1.0.0 package linked in the [Download](#download) section, follow the complete installation guide in the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
+
+For any target without a public package linked in the Download section, treat this repository as source code for development, not as an end-user ROM download.
 
 ## Reporting bugs
 
@@ -167,7 +204,7 @@ Before opening an issue:
 - Describe what you expected and what actually happened.
 - Attach relevant logs, with personal information, account data, tokens and other secrets removed.
 
-Use [GitHub Issues](https://github.com/l31-sm/ProjectDoze/issues) for bug reports and [Discussions](https://github.com/l31-sm/ProjectDoze/discussions) for questions and development ideas.
+Use [GitHub Issues](https://github.com/l31-sm/ProjectDoze/issues) for bug reports and [Discussions](https://github.com/l31-sm/ProjectDoze/discussions) for questions and development ideas. For the Galaxy S22 Ultra build, you can also report issues in the [XDA thread](https://xdaforums.com/t/rom-unofficial-oneui-9-android-17-for-galaxy-s22-ultra-snapdragon.4810316/).
 
 Do not report ProjectDoze-specific problems to the upstream UN1CA or K4_un1ca repositories unless the issue is independently reproducible there.
 
@@ -188,12 +225,12 @@ For substantial changes, open an issue or discussion first so the approach can b
 
 ProjectDoze would not exist without the work shared by the upstream projects and the Android development community.
 
-- **[Salvo Giangreco](https://github.com/salvogiangri)** — original UN1CA project and build system.
-- **[K4_un1ca contributors](https://github.com/kusti420/k4_un1ca)** — development and maintenance of the fork used as the direct starting point.
-- **[devcore94 / MonsterROM](https://github.com/devcore94/MonsterROM)** — One UI 9 porting work used in this development lineage.
-- **[KnoxPatch](https://github.com/salvogiangri/KnoxPatch)** — Knox-related compatibility work used by the test build.
-- **[Samsung](https://www.samsung.com/)** — original firmware, software and device platform.
-- **The wider Android community** — tools, documentation, patches, testing and research that make projects like this possible.
+- **[Salvo Giangreco](https://github.com/salvogiangri)**: original UN1CA project and build system.
+- **[K4_un1ca contributors](https://github.com/kusti420/k4_un1ca)**: development and maintenance of the fork used as the direct starting point.
+- **[devcore94 / MonsterROM](https://github.com/devcore94/MonsterROM)**: One UI 9 porting work used in this development lineage.
+- **[KnoxPatch](https://github.com/salvogiangri/KnoxPatch)**: Knox-related compatibility work used by the test build.
+- **[Samsung](https://www.samsung.com/)**: original firmware, software and device platform.
+- **The wider Android community**: tools, documentation, patches, testing and research that make projects like this possible.
 
 All upstream authors retain credit for their original work. ProjectDoze-specific changes are maintained in this repository.
 
